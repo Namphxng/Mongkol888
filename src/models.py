@@ -1,0 +1,57 @@
+"""Model definitions. Add a model by adding a branch to build() (and to fit() if it needs eval data)."""
+import lightgbm as lgb
+from catboost import CatBoostClassifier
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, QuantileTransformer
+from xgboost import XGBClassifier
+
+from src.data import CAT_COLS
+
+SEED = 42
+MODELS = ["logreg", "lgbm", "xgb", "catboost"]
+# Ensemble weights, picked by greedy selection on OOF predictions. logreg adds nothing once the boosters are in.
+WEIGHTS = {"logreg": 0, "lgbm": 3, "xgb": 1, "catboost": 1}
+
+
+def build(name: str, seed: int = SEED):
+    if name == "logreg":
+        pre = ColumnTransformer(
+            [("cat", OneHotEncoder(handle_unknown="ignore"), CAT_COLS)],
+            # Quantile scaling: money columns have extreme outliers (e.g. ¥94.8bn income) that wreck plain z-scores.
+            remainder=QuantileTransformer(output_distribution="normal", random_state=seed),
+        )
+        return make_pipeline(pre, LogisticRegression(C=0.1, max_iter=2000))
+    if name == "lgbm":
+        return lgb.LGBMClassifier(
+            # Wide trees but heavy regularisation: beat both smaller trees and extra_trees in CV.
+            n_estimators=5000, learning_rate=0.01, num_leaves=63, min_child_samples=1000,
+            subsample=0.8, subsample_freq=1, colsample_bytree=0.3, reg_lambda=30.0,
+            random_state=seed, verbose=-1,
+        )
+    if name == "xgb":
+        return XGBClassifier(
+            n_estimators=6000, learning_rate=0.01, max_depth=5, min_child_weight=25,
+            subsample=0.8, colsample_bytree=0.5, reg_lambda=10.0, tree_method="hist",
+            eval_metric="auc", early_stopping_rounds=300, random_state=seed,
+        )
+    if name == "catboost":
+        return CatBoostClassifier(
+            iterations=5000, learning_rate=0.03, depth=6, l2_leaf_reg=10, eval_metric="AUC",
+            early_stopping_rounds=200, cat_features=CAT_COLS, random_seed=seed, verbose=0,
+            allow_writing_files=False,
+        )
+    raise ValueError(f"unknown model {name!r}; choose from {MODELS}")
+
+
+def fit(name: str, model, X_tr, y_tr, X_va, y_va):
+    """Fit with early stopping on the validation fold for the boosters."""
+    if name == "logreg":
+        return model.fit(X_tr, y_tr)
+    if name == "lgbm":
+        return model.fit(
+            X_tr, y_tr, eval_X=X_va, eval_y=y_va, eval_metric="auc",
+            categorical_feature=CAT_COLS, callbacks=[lgb.early_stopping(200, verbose=False)],
+        )
+    return model.fit(X_tr, y_tr, eval_set=[(X_va, y_va)], verbose=False)

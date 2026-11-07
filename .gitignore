@@ -218,3 +218,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Data — never commit
+data/*
+!data/raw
+data/raw/*
+!data/raw/.gitkeep
+!data/submissions
+data/submissions/*
+!data/submissions/.gitkeep
+*.parquet
+*.npy
+*.pkl
+*.h5
+*.zip
+outputs/
+predictions/
+models/*
+!models/.gitkeep
