@@ -99,10 +99,13 @@ Each was tested with LightGBM over 2 fold seeds and gave no gain beyond noise:
 - (v4 round) CatBoost depth 4 or 8, or rsm 0.5 with Bernoulli subsampling: no better than depth 6
 - (v4 round) XGBoost depth 7 or lossguide with 63 leaves: same as depth 5
 - (v4 round) ID or file row order as a feature, and exact-duplicate applicants between train and test: no signal or none present
+- (v5 round) Full 40-trial Optuna search over 9 LightGBM settings (lr 0.03, fold seed 42), with the top 3 re-checked at lr 0.01 on unseen fold seeds 7, 99 and 123. Current settings 0.6528; best candidate 0.6528, others 0.6525 and 0.6521. The current settings are already at the optimum.
+- (v5 round) Stacking on `models/oof.csv`: logistic regression on logits 0.6535 (same as the weighted blend); LightGBM on OOF plus raw features 0.6514
+- (v5 round) In-fold target encoding of single columns (the category columns plus income, borrowing, limit, payday and age): −0.0016
+- (v5 round) Capping extreme income, rent and borrowing (−0.0002) or setting them to missing (−0.0001): noise
+
+Leaderboard: v4 `submission_ensemble.csv` scored 0.65174, against 0.6535 OOF, which is within public-leaderboard noise.
 
 ## Ideas not yet tried
 
-- A full Optuna search, with the winner re-checked on unseen fold seeds. Picking the best of many trials overfits to CV noise at this signal level.
-- Stacking a meta-model on `models/oof.csv`
-- Target encoding of single category columns (pairs were tried and hurt; it must be fitted inside each fold)
-- Treating extreme income and rent values as entry errors, for example by capping them
+- A neural network (an MLP with category embeddings) as a more diverse ensemble member. All three boosters are 94–96% rank-correlated, so a different model family is the likeliest remaining source of ensemble gain.
