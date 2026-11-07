@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from src.data import ID_COL, MODEL_DIR, SUB_DIR, TARGET, feature_cols, load_submission_template, load_test
-from src.models import MODELS, WEIGHTS
+from src.models import MODELS, STACK_PATH, WEIGHTS, stack_features
 
 
 def to_submission(template: pd.DataFrame, ids: pd.Series, preds: np.ndarray) -> pd.DataFrame:
@@ -29,7 +29,7 @@ def main(names: list[str]) -> None:
 
     all_preds = []
     for name in names:
-        paths = sorted(MODEL_DIR.glob(f"{name}_fold*.joblib"))
+        paths = sorted((MODEL_DIR / name).glob("fold*.joblib"))
         assert paths, f"no saved models for {name!r}; run `python -m src.train {name}` first"
         preds = np.mean([joblib.load(p).predict_proba(X)[:, 1] for p in paths], axis=0)
         all_preds.append(preds)
@@ -39,6 +39,11 @@ def main(names: list[str]) -> None:
     ensemble = np.average(all_preds, axis=0, weights=[WEIGHTS[n] for n in names])
     to_submission(template, test[ID_COL], ensemble).to_csv(SUB_DIR / "submission_ensemble.csv", index=False)
     print(f"wrote submission_ensemble.csv (weighted {', '.join(f'{n}×{WEIGHTS[n]}' for n in names)})")
+
+    if set(MODELS) <= set(names) and STACK_PATH.exists():
+        stack = joblib.load(STACK_PATH).predict_proba(stack_features(pd.DataFrame(dict(zip(names, all_preds)))))[:, 1]
+        to_submission(template, test[ID_COL], stack).to_csv(SUB_DIR / "submission_stack.csv", index=False)
+        print("wrote submission_stack.csv (logistic regression on all models' predictions)")
 
 
 if __name__ == "__main__":

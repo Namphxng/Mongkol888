@@ -14,7 +14,8 @@ Predicting 12-month loan default for AIFUL applicants (2018 originations), using
 | LightGBM | 0.6499 | 0.6510 | 0.6511 | **0.6528** | `submission_lgbm.csv` |
 | XGBoost | 0.6503 | 0.6494 | 0.6498 | 0.6512 | `submission_xgb.csv` |
 | CatBoost | 0.6468 | 0.6483 | 0.6489 | 0.6501 | `submission_catboost.csv` |
-| **Ensemble** | 0.6512 | 0.6520 | 0.6519 | **0.6535** | `submission_ensemble.csv` ← submit this |
+| **Ensemble** | 0.6512 | 0.6520 | 0.6519 | **0.6535** | `submission_ensemble.csv` |
+| **Stack** (logistic regression on all four models' OOF logits) | | | | **0.6535** | `submission_stack.csv` ← submit this |
 
 - **v4** adds count features (how often each numeric value appears across train + test), retunes LightGBM to wider but more regularised trees (63 leaves, min_child_samples=1000, colsample 0.3, lambda 30, lr 0.01), halves XGBoost's learning rate, and weights the ensemble LightGBM×3, XGBoost×1, CatBoost×1 (logistic regression ×0), as picked by greedy selection on OOF predictions. The weights were chosen on the same OOF they are scored on, so the ensemble number is slightly optimistic.
 
@@ -55,9 +56,10 @@ python -m pytest tests/
 Training all four models takes about 8 minutes on an M-series laptop (the lower learning rates need more trees), or about a third of that with `N_SEEDS = 1`.
 
 Outputs:
-- `models/{model}_fold{i}_seed{k}.joblib`: the trained models, 15 per model type (joblib-pickled estimators). Retraining a model deletes its old files first, because `predict.py` averages every file that matches the pattern.
+- `models/{model}/fold{i}_seed{k}.joblib`: the trained models, one folder per model type with 15 files each (joblib-pickled estimators). Retraining a model deletes its old files first, because `predict.py` averages every file that matches the pattern.
 - `models/oof.csv`: out-of-fold predictions per model, used for the CV and ensemble scores
-- `data/submissions/submission_{model}.csv`: test predictions in the template format, rows aligned to the template by `ID`
+- `models/stack_logreg.joblib`: the stack meta-model, fitted on `oof.csv` at the end of a full `src.train` run (it needs all four models' OOF columns). Its printed AUC comes from a fresh CV over the OOF rows.
+- `data/submissions/submission_{model}.csv`: test predictions in the template format, rows aligned to the template by `ID`. `submission_stack.csv` is written only when all four models are predicted.
 
 ## Layout
 
@@ -104,7 +106,7 @@ Each was tested with LightGBM over 2 fold seeds and gave no gain beyond noise:
 - (v5 round) In-fold target encoding of single columns (the category columns plus income, borrowing, limit, payday and age): −0.0016
 - (v5 round) Capping extreme income, rent and borrowing (−0.0002) or setting them to missing (−0.0001): noise
 
-Leaderboard: v4 `submission_ensemble.csv` scored 0.65174, against 0.6535 OOF, which is within public-leaderboard noise.
+Leaderboard (public): `submission_ensemble.csv` 0.65174 and `submission_stack.csv` 0.65186. The two rank test rows 99.8% the same, so the 0.0001 gap is noise; both sit within public-leaderboard noise of their 0.6535 OOF.
 
 ## Ideas not yet tried
 

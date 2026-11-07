@@ -1,18 +1,26 @@
 """Model definitions. Add a model by adding a branch to build() (and to fit() if it needs eval data)."""
 import lightgbm as lgb
+import pandas as pd
 from catboost import CatBoostClassifier
+from scipy.special import logit
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, QuantileTransformer
 from xgboost import XGBClassifier
 
-from src.data import CAT_COLS
+from src.data import CAT_COLS, MODEL_DIR
 
 SEED = 42
 MODELS = ["logreg", "lgbm", "xgb", "catboost"]
 # Ensemble weights, picked by greedy selection on OOF predictions. logreg adds nothing once the boosters are in.
 WEIGHTS = {"logreg": 0, "lgbm": 3, "xgb": 1, "catboost": 1}
+STACK_PATH = MODEL_DIR / "stack_logreg.joblib"
+
+
+def stack_features(preds: pd.DataFrame):
+    """Logits of each model's probability, in MODELS order: the stack meta-model's input."""
+    return logit(preds[MODELS].clip(1e-6, 1 - 1e-6))
 
 
 def build(name: str, seed: int = SEED):
