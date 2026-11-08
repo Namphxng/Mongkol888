@@ -6,23 +6,20 @@ Predicting 12-month loan default for AIFUL applicants (2018 originations), using
 - Test: 137,091 accounts, target withheld
 - All features are integer-coded, with no missing values
 
-## Results (5-fold stratified CV, out-of-fold AUC)
+This README describes the current version (**v6**). For earlier versions, every experiment tried and the ideas still open, see [EXPERIMENTS.md](EXPERIMENTS.md).
 
-| Model | v1 (raw features) | v2 (features + regularisation) | v3 (v2 + 3-seed averaging) | v4 (current: counts + retuned + weighted) | Submission file |
-|---|---|---|---|---|---|
-| Logistic regression | 0.6307 | 0.6371 | 0.6373 | 0.6386 | `submission_logreg.csv` |
-| LightGBM | 0.6499 | 0.6510 | 0.6511 | **0.6528** | `submission_lgbm.csv` |
-| XGBoost | 0.6503 | 0.6494 | 0.6498 | 0.6512 | `submission_xgb.csv` |
-| CatBoost | 0.6468 | 0.6483 | 0.6489 | 0.6501 | `submission_catboost.csv` |
-| **Ensemble** | 0.6512 | 0.6520 | 0.6519 | **0.6535** | `submission_ensemble.csv` |
-| **Stack** (logistic regression on all four models' OOF logits) | | | | **0.6535** | `submission_stack.csv` ← submit this |
+## Results (v6, 5-fold stratified CV, out-of-fold AUC)
 
-- **v4** adds count features (how often each numeric value appears across train + test), retunes LightGBM to wider but more regularised trees (63 leaves, min_child_samples=1000, colsample 0.3, lambda 30, lr 0.01), halves XGBoost's learning rate, and weights the ensemble LightGBM×3, XGBoost×1, CatBoost×1 (logistic regression ×0), as picked by greedy selection on OOF predictions. The weights were chosen on the same OOF they are scored on, so the ensemble number is slightly optimistic.
+| Model | CV AUC | Submission file |
+|---|---|---|
+| Logistic regression | 0.6375 | `submission_logreg.csv` |
+| LightGBM | **0.6539** | `submission_lgbm.csv` |
+| XGBoost | 0.6519 | `submission_xgb.csv` |
+| CatBoost | 0.6511 | `submission_catboost.csv` |
+| **Ensemble** (LightGBM×3, XGBoost×1, CatBoost×1) | **0.6544** | `submission_ensemble.csv` ← submit |
+| **Stack** (logistic regression on the four models' OOF logits) | 0.6542 | `submission_stack.csv` ← submit |
 
-- **v2** added ratio features, stronger tree regularisation, and quantile scaling for logistic regression (details below).
-- **v3** trains each fold with 3 random seeds and averages them. That lifts every individual model a little but leaves the ensemble unchanged, because averaging four models already removes most of the seed-to-seed randomness. It's kept because it makes the submission less dependent on one lucky or unlucky seed. Set `N_SEEDS = 1` in `src/train.py` to train 3× faster for about the same ensemble score.
-
-The scores are noisy: re-splitting the folds with a different seed moves a single model's AUC by up to about 0.0015, so differences under about 0.001 aren't meaningful.
+The ensemble and the stack are tied within noise: a different fold split moves a single model by about ±0.001. Public leaderboard: stack 0.65160, ensemble 0.65140, 0.002–0.003 below CV. That is lower than v4's 0.65186, but within public-leaderboard noise (see [EXPERIMENTS.md](EXPERIMENTS.md#public-leaderboard)).
 
 ## Setup
 
@@ -46,68 +43,67 @@ data/raw/data_dictionary_customers.xlsx
 ## Usage
 
 ```
-python -m src.train                  # train all models: 5 folds × 3 seeds each, prints fold + OOF AUC
-python -m src.train lgbm xgb         # train a subset
-python -m src.predict                # write one submission per model + the ensemble
-python -m src.predict lgbm xgb catboost   # ensemble only these (overwrites submission_ensemble.csv)
+python -m src.train                  # train all models: 5 folds × 3 seeds each, prints fold + OOF AUC, fits the stack
+python -m src.train lgbm xgb         # train a subset (the stack is refitted only when all four are in oof.csv)
+python -m src.predict                # write one submission per model + the ensemble + the stack
+python -m src.predict lgbm xgb catboost   # ensemble only these (overwrites submission_ensemble.csv; no stack)
 python -m pytest tests/
 ```
 
-Training all four models takes about 8 minutes on an M-series laptop (the lower learning rates need more trees), or about a third of that with `N_SEEDS = 1`.
+Training all four models takes about 10 minutes on an M-series laptop, or about a third of that with `N_SEEDS = 1` in `src/train.py`.
+
+**`src.predict` overwrites the files in `data/submissions/`.** Copy any file you have submitted before retraining.
 
 Outputs:
-- `models/{model}/fold{i}_seed{k}.joblib`: the trained models, one folder per model type with 15 files each (joblib-pickled estimators). Retraining a model deletes its old files first, because `predict.py` averages every file that matches the pattern.
-- `models/oof.csv`: out-of-fold predictions per model, used for the CV and ensemble scores
-- `models/stack_logreg.joblib`: the stack meta-model, fitted on `oof.csv` at the end of a full `src.train` run (it needs all four models' OOF columns). Its printed AUC comes from a fresh CV over the OOF rows.
-- `data/submissions/submission_{model}.csv`: test predictions in the template format, rows aligned to the template by `ID`. `submission_stack.csv` is written only when all four models are predicted.
+- `models/{model}/fold{i}_seed{k}.joblib`: the trained models, one folder per model type with 15 files each. Retraining a model deletes its old files first, because `predict.py` averages every file in the folder.
+- `models/oof.csv`: out-of-fold predictions per model, used for the CV, ensemble and stack scores
+- `models/stack_logreg.joblib`: the stack meta-model. Its printed AUC comes from a fresh CV over the OOF rows, so it is never scored on rows it was fitted on.
+- `data/submissions/submission_{model}.csv`: test predictions in the template format, rows aligned to the template by `ID`
 
 ## Layout
 
 ```
 src/
-  data.py      paths, column constants (ID, target, categorical columns), CSV loaders
-  models.py    model definitions (build) and how each is fitted (fit)
-  train.py     5-fold CV loop: saves fold models + OOF predictions, prints AUCs
-  predict.py   averages fold models on test, writes submissions
-tests/         submission-alignment test
+  data.py      paths, column constants, feature engineering, CSV loaders
+  models.py    model definitions (build), how each is fitted (fit), ensemble weights, stack inputs
+  train.py     5-fold CV loop: saves fold models + OOF predictions, prints AUCs, fits the stack
+  predict.py   averages fold models on test, writes per-model, ensemble and stack submissions
+tests/         feature, date-decoding and submission-alignment tests
 data/raw/      competition files (gitignored)
 data/submissions/  generated submissions (gitignored)
 models/        trained models (gitignored)
+EXPERIMENTS.md history of versions and experiments
 ```
 
-## Modeling notes
+## Features (63, built in `src/data.py`)
 
-- **Units**: the money columns are in plain yen (median income ¥3,000,000), even though the data dictionary says income is in units of ¥10,000. There are extreme outliers, such as an income of ¥94.8bn and a rent of ¥700m.
-- **Engineered features** (`add_features` in `src/data.py`): borrowing / income, desired limit / income, annual rent / income, (borrowing + limit) / income, borrowing per loan, limit / borrowing, income per dependent, non-child dependents, residence period / age, and the number of contact numbers or IDs provided. They are row-wise, so nothing is fitted and they can't leak between train and test.
-- **Regularisation**: tree models do better when they're forced to be simpler, because the signal is weak. LightGBM now uses min_child_samples=500, colsample_bytree=0.5 and reg_lambda=10, with matching settings for XGBoost and CatBoost (l2_leaf_reg=10). In a 2-seed LightGBM ablation, neither the features nor the regularisation helped on its own, but together they added about 0.001.
-- **Logistic regression** scales numeric columns with a quantile transform, because plain z-scores break on the outliers. That change is worth +0.006.
-- **Ensembling**: the three tree models' predictions are 94–96% rank-correlated, so averaging adds only about 0.001. Rank-averaging and dropping logistic regression both score the same as the plain mean, within 0.0002.
+- **The 25 raw columns**, with money mistakes fixed (`clean_money`). Rent over ¥1m was typed in thousands, so it is divided by 1,000. Income over ¥100m is in units of ¥10,000, so it is divided by 10,000. Flags `rent_fixed`, `income_fixed` and `income_tiny` (income under ¥500k) mark these rows.
+- **Ratios** (`add_features`): borrowing / income, desired limit / income, annual rent / income, (borrowing + limit) / income, borrowing per loan, limit / borrowing, income per dependent, non-child dependents, residence period / age, number of contact numbers or IDs provided.
+- **Counts**: how often each value of 10 numeric columns appears across train + test, and how often four category pairs appear together (e.g. occupation × industry). They use test features but never the target.
+- **Date from the ID** (`date_features`). The ID is `2` + a 4-digit day number + a 4-digit order within that day, and day 1185 is 2018-04-01, the first day of FY2018. Derived columns: day number, weekday, order within the day and its share of that day's volume, daily application volume, day of month, month, days to and since the applicant's payday, birth month.
+- **Age at move-in**: age minus residence period, in months.
+
+Everything is row-wise or counted over train + test features, so nothing is fitted on the target outside a fold.
+
+## Models (`src/models.py`)
+
+All three boosters do best with heavy regularisation, because the signal is weak.
+
+| Model | Key settings |
+|---|---|
+| LightGBM | 63 leaves, min_child_samples 1000, colsample 0.3, lambda 30, subsample 0.8, lr 0.01, early stopping 200 |
+| XGBoost | depth 4, min_child_weight 15.9, subsample 0.535, colsample 0.489 per tree / 0.859 per node, L1 12.66, L2 0.48, gamma 2.39, max_bin 128, lr 0.01, early stopping 300 |
+| CatBoost | depth 6, l2 64.8, random strength 6.15, Bayesian bagging temperature 0.91, rsm 0.58, 254 borders, lr 0.03, early stopping 300 |
+| Logistic regression | one-hot categories, quantile-scaled numerics (plain z-scores break on outliers), C 0.1 |
+
 - **Categorical columns**: Application Channel, Occupation, Industry, Employment Type, Insurance Type, Company Size, Business Entity Type, Residence Type and Residence Ownership Status are nominal codes. They go to LightGBM and CatBoost as native categoricals and to logistic regression as one-hot columns. XGBoost uses them as plain integers.
-- **Leakage**: each fold's preprocessing (one-hot, scaling) is fitted on that fold's training rows only. Train and test share no IDs.
+- **Ensemble**: weighted mean of probabilities, LightGBM×3, XGBoost×1, CatBoost×1, logistic regression×0 (`WEIGHTS`).
+- **Stack**: logistic regression on the logits of all four models' predictions (`stack_features`). It gives logistic regression a small weight, which the ensemble does not.
+- **Adding a model**: add a branch to `build()`, add its name to `MODELS` and `WEIGHTS`, and add it to `fit()` if it needs a validation set.
+
+## Caveats
+
 - **Early stopping** runs on each fold's validation split, so OOF AUC is slightly optimistic, usually by a few ten-thousandths.
-- **Adding a model**: add a branch to `build()` in `src/models.py` and add its name to `MODELS`. If it needs a validation set to fit, also add it to `fit()`.
-
-## Tried and rejected
-
-Each was tested with LightGBM over 2 fold seeds and gave no gain beyond noise:
-- Category-frequency encoding
-- Flags for round declared amounts (income, borrowing or limit that are exact multiples of ¥100k or ¥1m)
-- Income relative to the median income of the same occupation, employment type, industry, company size or age band
-- Ensemble variants: rank-averaging, and dropping logistic regression
-- An Optuna search over LightGBM settings, stopped after 7 of 40 trials. The best trial beat the current settings by 0.0004, which is noise.
-- (v4 round) Smaller trees (4–15 leaves) and LightGBM `extra_trees`: −0.001 to −0.005
-- (v4 round) In-fold target encoding of pairs of category columns: −0.003
-- (v4 round) Pseudo-labelling with confident test predictions: −0.016 to −0.020. The model is too weak for its confident tails to be trustworthy labels.
-- (v4 round) CatBoost depth 4 or 8, or rsm 0.5 with Bernoulli subsampling: no better than depth 6
-- (v4 round) XGBoost depth 7 or lossguide with 63 leaves: same as depth 5
-- (v4 round) ID or file row order as a feature, and exact-duplicate applicants between train and test: no signal or none present
-- (v5 round) Full 40-trial Optuna search over 9 LightGBM settings (lr 0.03, fold seed 42), with the top 3 re-checked at lr 0.01 on unseen fold seeds 7, 99 and 123. Current settings 0.6528; best candidate 0.6528, others 0.6525 and 0.6521. The current settings are already at the optimum.
-- (v5 round) Stacking on `models/oof.csv`: logistic regression on logits 0.6535 (same as the weighted blend); LightGBM on OOF plus raw features 0.6514
-- (v5 round) In-fold target encoding of single columns (the category columns plus income, borrowing, limit, payday and age): −0.0016
-- (v5 round) Capping extreme income, rent and borrowing (−0.0002) or setting them to missing (−0.0001): noise
-
-Leaderboard (public): `submission_ensemble.csv` 0.65174 and `submission_stack.csv` 0.65186. The two rank test rows 99.8% the same, so the 0.0001 gap is noise; both sit within public-leaderboard noise of their 0.6535 OOF.
-
-## Ideas not yet tried
-
-- A neural network (an MLP with category embeddings) as a more diverse ensemble member. All three boosters are 94–96% rank-correlated, so a different model family is the likeliest remaining source of ensemble gain.
+- **The ensemble weights** were chosen on the same OOF predictions they are scored on.
+- **Leakage**: each fold's preprocessing (one-hot, scaling) is fitted on that fold's training rows only. Train and test share no IDs.
+- **`requirements.txt` is unpinned.** The saved models only load reliably with the library versions that trained them, and newer versions may shift scores slightly.

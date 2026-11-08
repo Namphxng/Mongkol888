@@ -39,15 +39,19 @@ def build(name: str, seed: int = SEED):
             random_state=seed, verbose=-1,
         )
     if name == "xgb":
+        # Optuna (40 trials), re-checked on unseen fold seeds: +0.0007 over depth 5 / lambda 10.
         return XGBClassifier(
-            n_estimators=6000, learning_rate=0.01, max_depth=5, min_child_weight=25,
-            subsample=0.8, colsample_bytree=0.5, reg_lambda=10.0, tree_method="hist",
+            n_estimators=8000, learning_rate=0.01, max_depth=4, min_child_weight=15.9,
+            subsample=0.535, colsample_bytree=0.489, colsample_bynode=0.859, reg_lambda=0.478, reg_alpha=12.66,
+            gamma=2.39, max_bin=128, tree_method="hist",
             eval_metric="auc", early_stopping_rounds=300, random_state=seed,
         )
     if name == "catboost":
+        # Optuna (25 trials), re-checked on unseen fold seeds: +0.0019 over depth 6 / l2 10.
         return CatBoostClassifier(
-            iterations=5000, learning_rate=0.03, depth=6, l2_leaf_reg=10, eval_metric="AUC",
-            early_stopping_rounds=200, cat_features=CAT_COLS, random_seed=seed, verbose=0,
+            iterations=8000, learning_rate=0.03, depth=6, l2_leaf_reg=64.8, random_strength=6.15,
+            bootstrap_type="Bayesian", bagging_temperature=0.91, border_count=254, one_hot_max_size=2, rsm=0.58,
+            eval_metric="AUC", early_stopping_rounds=300, cat_features=CAT_COLS, random_seed=seed, verbose=0,
             allow_writing_files=False,
         )
     raise ValueError(f"unknown model {name!r}; choose from {MODELS}")

@@ -25,3 +25,15 @@ def test_count_features_cover_every_train_and_test_row():
     for df in (load_train(), load_test()):
         counts = df[[f"cnt_{c}" for c in COUNT_COLS]]
         assert counts.notna().all().all() and (counts >= 1).all().all()
+
+
+def test_money_unit_fixes_and_id_date_decoding():
+    from src.data import clean_money, date_features
+    row = pd.read_csv(RAW_DIR / "test_without_gt.csv", nrows=1)
+    row[["ID", "Rent Burden", "Declared Annual Income", "Payday"]] = [211850001, 42_300_000, 21_315_200_000, 25]
+    fixed = clean_money(row).iloc[0]
+    assert (fixed["Rent Burden"], fixed["rent_fixed"]) == (42_300, 1)
+    assert (fixed["Declared Annual Income"], fixed["income_fixed"]) == (2_131_520, 1)
+    dates = date_features(row, row["ID"]).iloc[0]
+    # day 1185 is 2018-04-01, the first day of FY2018; payday on the 25th is 24 days away
+    assert (dates["month"], dates["dom"], dates["seq_in_day"], dates["days_to_payday"]) == (4, 1, 1, 24)
