@@ -1,0 +1,23 @@
+rows: train 68546, test 137091; defaults 6633; null AUC SD ~0.0037
+
+=== A. Row order of the files ===
+train: sorted by ID False; rank corr(file position, ID) +0.0565; largest |rank corr| with a column: Number of Dependent Children -0.038, Residence Type +0.036, Residence Ownership Status -0.035, Number of Dependents -0.034
+test: sorted by ID False; rank corr(file position, ID) +0.0583; largest |rank corr| with a column: Rent Burden +0.035, Residence Type +0.033, Residence Ownership Status -0.033, Industry Category +0.032
+train: AUC of file position as a predictor 0.5110 (null SD ~0.0037)
+train: default rate by file-position decile: 0.0950 0.0912 0.0940 0.0989 0.0899 0.0923 0.1021 0.0993 0.1018 0.1031
+train: lag-1 label autocorrelation in file order +0.0077; runs test z -2.02
+train: neighbour-label mean in FILE order, window +/-1: AUC 0.5070 (rows 68546)
+train: neighbour-label mean in FILE order, window +/-5: AUC 0.5011 (rows 68546)
+train: neighbour-label mean in FILE order, window +/-20: AUC 0.5122 (rows 68546)
+
+=== B. Exact duplicates ===
+all 25 columns: train rows sharing their key with another train row 2; test rows with another test row 4; train rows whose key appears in test 0; test rows whose key appears in train 0
+all 25 columns: among train duplicate groups (1 groups, 2 rows), P(other defaults | one defaults) nan vs base rate 0.0968 (ordered pairs with a defaulter: 0)
+identity subset (10 columns): train rows sharing their key with another train row 36; test rows with another test row 80; train rows whose key appears in test 33; test rows whose key appears in train 33
+identity subset (10 columns): among train duplicate groups (18 groups, 36 rows), P(other defaults | one defaults) 0.0000 vs base rate 0.0968 (ordered pairs with a defaulter: 2)
+
+=== C. Same-day / ID-neighbour label diagnostic (not a feature) ===
+window +/-1: ID order AUC 0.5021; same day only AUC 0.5016 (rows 68546); controls: global shuffle 0.5013 +/- 0.0015, within-day shuffle 0.4993 +/- 0.0040
+window +/-5: ID order AUC 0.5027; same day only AUC 0.5013 (rows 68546); controls: global shuffle 0.4988 +/- 0.0032, within-day shuffle 0.5019 +/- 0.0051
+window +/-20: ID order AUC 0.5103; same day only AUC 0.5081 (rows 68546); controls: global shuffle 0.4990 +/- 0.0013, within-day shuffle 0.5035 +/- 0.0051
+day-level dispersion of the default rate (observed var / binomial var): 1.05 over 365 days

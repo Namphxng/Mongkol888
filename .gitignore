@@ -1,0 +1,20 @@
+# Competition data and every record-level output: never committed
+data/
+oof/
+runs/
+blend/
+submissions/
+
+# Environment, caches, tool output
+.venv/
+__pycache__/
+*.pyc
+catboost_info/
+torch_install.log
+.claude/settings.local.json
+
+# record-level caches (kNN features, DAE activations)
+cache/
+
+# macOS
+.DS_Store

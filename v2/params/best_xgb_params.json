@@ -1,0 +1,14 @@
+{
+ "max_depth": 4,
+ "min_child_weight": 60.77136119052473,
+ "subsample": 0.576059428209766,
+ "colsample_bytree": 0.8782612506899798,
+ "colsample_bylevel": 0.7266847210848546,
+ "reg_lambda": 0.35710304402037374,
+ "reg_alpha": 1.5171317398625932,
+ "gamma": 4.376339207306766,
+ "max_cat_to_onehot": 15,
+ "max_bin": 256,
+ "iters": 496,
+ "auc": 0.65281618980237
+}

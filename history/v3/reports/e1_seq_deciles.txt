@@ -1,0 +1,15 @@
+rows: train 68546, test 137091; defaults 6633; null AUC SD ~0.0037
+
+=== E. Sequence number within the day ===
+days 365; rows per day median 542 (min 85, max 1112); share of sequence numbers present (rows / max seq) median 1.000
+train share 0.3333; dispersion of the per-day train share (1 = random split): 1.05
+train default rate by within-day position decile: 0.0966 0.0877 0.0953 0.0990 0.0893 0.0960 0.0982 0.1018 0.0992 0.1046
+share of contract-office applications by within-day position decile: 0.332 0.332 0.270 0.287 0.314 0.333 0.294 0.278 0.334 0.314
+univariate AUC of gap_prev: 0.5000 (null SD ~0.0037)
+univariate AUC of gap_next: 0.5003 (null SD ~0.0037)
+
+=== F. Default rate by decile of cleaned money columns (train) ===
+income (cleaned): zero for 10 rows
+  decile median -> default rate (n): 1,000,000 -> 0.0690 (6927); 1,800,000 -> 0.1003 (8437); 2,300,000 -> 0.1031 (5662); 2,500,000 -> 0.1067 (7309); 3,000,000 -> 0.1060 (8441); 3,440,000 -> 0.1028 (7244); 3,600,000 -> 0.1039 (4168); 4,080,000 -> 0.0976 (8475); 5,000,000 -> 0.0930 (5356); 7,000,000 -> 0.0839 (6517)
+borrowing (cleaned): zero for 25340 rows (default rate 0.0823)
+  decile median -> default rate (n): 100,000 -> 0.1262 (4460); 290,000 -> 0.1032 (8050); 350,000 -> 0.0799 (463); 500,000 -> 0.0952 (10061); 600,000 -> 0.1204 (3929); 800,000 -> 0.1008 (3770); 1,000,000 -> 0.0970 (4175); 1,500,000 -> 0.0979 (4278); 2,500,000 -> 0.1199 (4020)

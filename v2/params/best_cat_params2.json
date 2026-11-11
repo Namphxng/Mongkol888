@@ -1,0 +1,13 @@
+{
+ "depth": 5,
+ "l2_leaf_reg": 45.438360184872465,
+ "random_strength": 5.638325991092123,
+ "bagging_temperature": 2.4082243686264615,
+ "border_count": 64,
+ "min_data_in_leaf": 6,
+ "rsm": 0.7811867606830734,
+ "one_hot_max_size": 16,
+ "grow_policy": "SymmetricTree",
+ "iters": 587,
+ "auc": 0.6527297113826696
+}

@@ -1,0 +1,18 @@
+{
+ "num_leaves": 11,
+ "max_depth": 7,
+ "min_child_samples": 208,
+ "feature_fraction": 0.49703025562421255,
+ "bagging_fraction": 0.7586454038427942,
+ "lambda_l1": 0.07923123944680992,
+ "lambda_l2": 60.34692035829399,
+ "min_gain_to_split": 0.6634570855816474,
+ "path_smooth": 103.27345101155562,
+ "extra_trees": false,
+ "cat_smooth": 29.78274239095084,
+ "cat_l2": 68.42395001816813,
+ "min_data_per_group": 331,
+ "max_cat_to_onehot": 13,
+ "iters": 545,
+ "auc": 0.6530596352956617
+}

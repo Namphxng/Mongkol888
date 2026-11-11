@@ -1,0 +1,4 @@
+time,quota_day,file,cv_auc,public_auc,reason
+2026-11-08T21:49:58+07:00,2026-11-08,submissions/C01_v3only_all.csv,0.65614,0.65321,"all-honest v3 blend (random LGB, DAE-feature GBMs, DAE NN, raw view); tests honest-CV transfer"
+2026-11-08T21:50:01+07:00,2026-11-08,submissions/C02_e5_all_1.csv,0.65786,0.65366,"mixed blend: old Hacker groups + new v3 groups, nested weights"
+2026-11-09T00:46:50+07:00,2026-11-09,submissions/C03_honest_all_1.csv,0.65726,0.65387,all-honest mixed blend: re-scored old configs + new groups

@@ -1,0 +1,16 @@
+rows: train 68546, test 137091; defaults 6633; null AUC SD ~0.0037
+
+=== D. Repeat applicants: birth year-month matcher with a date-permutation control ===
+pairs with equal job/employer keys and birth month within 1 month:
+  all pairs                                                      real    65790   permuted    65216.0 +/-   212.1   excess     574.0  (z +2.7)
+  different days                                                 real    65566   permuted    65008.4 +/-   205.5   excess     557.6  (z +2.7)
+  same day                                                       real      224   permuted      207.6 +/-     9.0   excess      16.4  (z +1.8)
+  different days + residence advance consistent (+/-1 month)     real     3416   permuted     2677.8 +/-    54.5   excess     738.2  (z +13.6)
+  ... + same marital status and residence type                   real     1922   permuted     1470.0 +/-    30.8   excess     452.0  (z +14.7)
+  ... + same declared income                                     real      179   permuted      113.2 +/-     9.0   excess      65.8  (z +7.3)
+[res_ok] rows involved: train 1675, test 3452; later rows with an earlier match: train 928, test 1862
+[res_ok] train-train pairs 372: later-default rate when earlier defaulted 0.0526 (n 38), when not 0.0838 (n 334); default rate of later rows 0.0806 vs base 0.0968
+[res_ok] days between the two applications (train-train): median 85, share within 30 days 0.194
+[strong] rows involved: train 997, test 2020; later rows with an earlier match: train 551, test 1074
+[strong] train-train pairs 195: later-default rate when earlier defaulted nan (n 21), when not 0.0747 (n 174); default rate of later rows 0.0718 vs base 0.0968
+[strong] days between the two applications (train-train): median 88, share within 30 days 0.195

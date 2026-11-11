@@ -1,0 +1,43 @@
+exp,time,model,cv_auc,repeat_aucs,n_features,mean_iter,seconds,parent,delta,verdict,description
+e001,2026-11-08T19:48:39,lgb,0.653844,0.65187 0.65232 0.65135,78,1118.1,147.2,,,,"E0 baseline: untuned LightGBM, 78 v3 features (lgb_clean settings), honest early stopping"
+e002,2026-11-08T20:07:49,xgb,0.652759,0.64989 0.65135 0.65152,78,818.3,170.8,e001,-0.001085,DROP,"E5 wide: XGBoost GPU random setting 0, 78 features"
+e003,2026-11-08T20:09:58,xgb,0.651854,0.64774 0.65027 0.64841,78,450.4,127.0,e001,-0.00199,DROP,"E5 wide: XGBoost GPU random setting 1, 78 features"
+e004,2026-11-08T20:11:04,lgb,0.65263,0.65040 0.64948 0.65077,83,1124.7,366.0,e001,-0.001213,DROP,"E2: e001 + out-of-fold kNN target features (k 50/200/1000, weighted, density)"
+e006,2026-11-08T20:11:35,knn,0.606522,0.60439 0.60227 0.60454,97,,0,,,,"E2 standalone kNN rate (knn200w) as a blend member"
+e005,2026-11-08T20:11:58,xgb,0.654067,0.64997 0.65237 0.65180,78,497.1,118.1,e001,0.000223,DROP,"E5 wide: XGBoost GPU random setting 2, 78 features"
+e007,2026-11-08T20:13:26,xgb,0.652774,0.64984 0.65177 0.65106,78,764.2,86.4,e001,-0.001069,DROP,"E5 wide: XGBoost GPU random setting 3, 78 features"
+e008,2026-11-08T20:16:03,xgb,0.653027,0.64922 0.65172 0.65083,78,974.4,156.0,e001,-0.000817,DROP,"E5 wide: XGBoost GPU random setting 4, 78 features"
+e009,2026-11-08T20:18:40,xgb,0.651546,0.64895 0.64900 0.64696,78,275.0,153.6,e001,-0.002298,DROP,"E5 wide: XGBoost GPU random setting 5, 78 features"
+e010,2026-11-08T20:20:15,lgb,0.654454,0.65196 0.65221 0.65188,78,416.7,359.3,e001,0.00061,MEMBER?,"E5 wide: LightGBM random setting 0, 78 features"
+e011,2026-11-08T20:21:15,xgb,0.653465,0.64994 0.65101 0.65063,78,275.6,152.9,e001,-0.000379,DROP,"E5 wide: XGBoost GPU random setting 6, 78 features"
+e013,2026-11-08T20:24:12,xgb,0.653093,0.65075 0.65135 0.65201,78,768.3,174.8,e001,-0.00075,DROP,"E5 wide: XGBoost GPU random setting 7, 78 features"
+e012,2026-11-08T20:24:14,lgb,0.65376,0.65115 0.65153 0.65121,78,349.0,237.3,e001,-8.4e-05,DROP,"E5 wide: LightGBM random setting 1, 78 features"
+e014,2026-11-08T20:28:24,lgb,0.653134,0.65104 0.65054 0.64966,78,354.5,248.7,e001,-0.00071,DROP,"E5 wide: LightGBM random setting 2, 78 features"
+e015,2026-11-08T20:32:53,lgb,0.652579,0.65082 0.64935 0.64849,78,314.8,267.9,e001,-0.001265,DROP,"E5 wide: LightGBM random setting 3, 78 features"
+e016,2026-11-08T20:37:06,lgb,0.653868,0.65163 0.65137 0.65026,78,395.1,250.9,e001,2.4e-05,DROP,"E5 wide: LightGBM random setting 4, 78 features"
+e017,2026-11-08T20:39:42,lgb,0.650311,0.64860 0.64845 0.64772,25,392.6,155.3,e001,-0.003533,DROP,"E5 raw view: LightGBM on 25 raw columns, codes as categories"
+e019,2026-11-08T20:42:10,nn,0.640977,0.63657 0.63276 0.63536,3072,4.6,87,e001,-0.012867,DROP,"E3 supervised MLP on DAE dae1 activations"
+e018,2026-11-08T20:42:40,lgb,0.65115,0.65003 0.64903 0.64905,25,526.1,176.9,e001,-0.002694,DROP,"E5 raw view: LightGBM on 25 raw columns, codes as numbers"
+e020,2026-11-08T20:52:07,lgb,0.653933,0.65164 0.65287 0.65128,142,1015.8,565.2,e001,8.9e-05,DROP,E3: e001 + DAE dae1 principal components (64)
+e021,2026-11-08T20:56:54,lgb,0.652326,0.64923 0.65173 0.65016,78,895.5,285.9,e001,-0.001518,DROP,"E5 wide: LightGBM random setting 5, 78 features"
+e022,2026-11-08T21:00:25,cat,0.650963,0.64846 0.64894 0.64871,25,354.7,1085.8,e001,-0.002881,DROP,E5 raw view: CatBoost GPU on 25 raw columns
+e023,2026-11-08T21:01:36,lgb,0.652992,0.65065 0.65010 0.65074,78,335.5,280.6,e001,-0.000852,DROP,"E5 wide: LightGBM random setting 6, 78 features"
+e024,2026-11-08T21:02:33,nn,0.642819,0.64152 0.63760 0.63850,3072,10.0,128,e001,-0.011025,DROP,"E3 supervised MLP on DAE dae1 activations"
+e026,2026-11-08T21:05:09,nn,0.644368,0.64114 0.64182 0.63929,3072,13.4,152,e001,-0.009476,DROP,"E3 supervised MLP on DAE dae1 activations"
+e025,2026-11-08T21:05:39,lgb,0.653963,0.65151 0.65117 0.65088,78,339.5,241.9,e001,0.000119,DROP,"E5 wide: LightGBM random setting 7, 78 features"
+e027,2026-11-08T21:11:51,lgb,0.65426,0.65181 0.65196 0.65138,142,386.8,358.6,e001,0.000416,DROP,E3 DAE-feature GBM: LightGBM random setting 0 on v3 + dae1 components
+e028,2026-11-08T21:18:00,lgb,0.649841,0.64776 0.64821 0.64874,89,836.5,367.2,e001,-0.004003,DROP,E3 DAE-feature GBM: LightGBM on raw columns + dae1 components
+e029,2026-11-08T21:26:39,lgb,0.653068,0.64989 0.65144 0.65203,142,1047.5,247.3,e001,-0.000776,DROP,E3 DAE-feature GBM: LightGBM on v3 + dae2 components
+e030,2026-11-08T21:35:48,lgb,0.654814,0.65287 0.65379 0.65286,53,1587.4,264.9,e001,0.00097,KEEP,"E5 inherited: tuned LightGBM, 53 features, honest re-score"
+e031,2026-11-08T21:38:35,cat,0.64983,0.64546 0.64771 0.64745,78,667.9,968.2,e001,-0.004014,DROP,"E5 wide: CatBoost GPU random setting 0, 78 features"
+e032,2026-11-08T21:49:46,cat,0.65157,0.64738 0.64771 0.64691,78,368.1,670.0,e001,-0.002274,DROP,"E5 wide: CatBoost GPU random setting 1, 78 features"
+e033,2026-11-08T21:51:17,lgb,0.654469,0.65205 0.64999 0.65205,59,1993.1,927.4,e001,0.000625,MEMBER?,"E5 inherited: tuned LightGBM + TE (six combos), 53 features, honest re-score"
+e034,2026-11-08T21:51:28,nn,0.644503,0.64161 0.63979 0.64162,4500,11.9,102,e001,-0.009340,DROP,"E3 supervised MLP on DAE dae2 activations"
+e035,2026-11-08T21:53:38,xgb,0.6535,0.65012 0.65044 0.65176,142,379.3,124.4,e001,-0.000344,DROP,E3 DAE-feature GBM: XGBoost GPU random setting 2 on v3 + dae1 components
+e036,2026-11-08T21:55:42,xgb,0.654467,0.65343 0.65369 0.65194,53,1468.9,264.1,e001,0.000623,MEMBER?,"E5 inherited: tuned XGBoost, 53 features, honest re-score"
+e037,2026-11-08T22:10:28,cat,0.650584,0.64621 0.64915 0.64783,78,525.0,1000.7,e001,-0.00326,DROP,"E5 wide: CatBoost GPU random setting 2, 78 features"
+e038,2026-11-09T00:20:15,cat,0.651642,0.64841 0.64795 0.64856,78,472.5,1568.8,e001,-0.002202,DROP,"E5 wide: CatBoost GPU random setting 3, 78 features"
+e039,2026-11-09T00:33:52,cat,0.654579,0.65163 0.65331 0.65152,53,943.6,2385.4,e001,0.000735,MEMBER?,"E5 inherited: tuned CatBoost (CPU), 53 features, honest re-score"
+e040,2026-11-09T00:39:19,lgb,0.654499,0.65100 0.65152 0.65122,142,352.8,325.7,e001,0.000655,MEMBER?,E3 DAE-feature GBM: LightGBM random setting 7 on v3 + dae1 components
+e041,2026-11-09T00:40:49,cat,0.651851,0.64809 0.64833 0.64942,78,388.8,1232.0,e001,-0.001993,DROP,"E5 wide: CatBoost GPU random setting 4, 78 features"
+e042,2026-11-09T20:03:10,lgb,0.653844,0.65187 0.65232 0.65135,78,1118.1,206.5,,,,v4 E0: e001 reproduced on the M3 Mac (reference for v4 paired comparisons)
