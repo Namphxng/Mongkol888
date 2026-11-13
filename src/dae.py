@@ -6,7 +6,7 @@ field: with probability SWAP a field's value (all its one-hot dims together) is 
 a random other row. The network reconstructs the clean input (MSE). Its hidden activations become features:
   cache/dae_<name>_act.npy     all hidden layers concatenated, float16, train rows then test rows
   cache/dae_<name>_pca.npy     the first N_PCA principal components of those activations (for LightGBM)
-Usage: python src/dae.py <name> [--hidden 1024 --layers 3 --swap 0.15 --epochs 300 --batch 256 --lr 3e-3]
+Usage: python src/dae.py <name> [--hidden 1024 --layers 3 --swap 0.15 --epochs 300 --batch 256 --lr 3e-3 --seed 0]
 Prints losses and timings only.
 """
 import argparse
@@ -89,6 +89,7 @@ def main():
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--lr", type=float, default=3e-3)
     ap.add_argument("--device", default="", help="cuda / mps / cpu; default: the best one available")
+    ap.add_argument("--seed", type=int, default=0, help="torch seed (dae1 used 0); other seeds give DAE copies")
     args = ap.parse_args()
 
     import torch
@@ -100,7 +101,7 @@ def main():
         lock.__enter__()
     try:
         t0 = time.time()
-        torch.manual_seed(0)
+        torch.manual_seed(args.seed)
         X, fields, n_train = inputs()
         N, D = X.shape
         F = int(fields.max()) + 1
@@ -113,7 +114,7 @@ def main():
         opt = torch.optim.Adam(net.parameters(), lr=args.lr)
         sched = torch.optim.lr_scheduler.ExponentialLR(opt, gamma=0.995 ** (300 / max(args.epochs, 1)))
         lossf = torch.nn.MSELoss()
-        g = torch.Generator(device=dev).manual_seed(0)
+        g = torch.Generator(device=dev).manual_seed(args.seed)
         for ep in range(args.epochs):
             net.train()
             perm = torch.randperm(N, device=dev, generator=g)

@@ -45,7 +45,7 @@ CONFIG = dict(
 )
 LOG_COLUMNS = ["exp", "time", "model", "cv_auc", "repeat_aucs", "n_features", "mean_iter", "seconds",
                "parent", "delta", "verdict", "description"]
-MODELS = ("lgb", "xgb", "cat")
+MODELS = ("lgb", "xgb", "cat", "logreg", "realmlp", "tabm", "et", "rf", "hgb", "tabicl")
 TARGET, ID = CONFIG["target"], CONFIG["id_col"]
 N_TEST = 137091
 HAS_CUDA = shutil.which("nvidia-smi") is not None   # NVIDIA card present (teammate's PC); False on the Mac
@@ -59,7 +59,9 @@ def load_data():
     d = Path(CONFIG["data_dir"])
     train = pd.read_csv(d / CONFIG["train_file"])
     test = pd.read_csv(d / CONFIG["test_file"])
-    template = pd.read_csv(d / CONFIG["template_file"])
+    tp = d / CONFIG["template_file"]
+    # the template's ID order equals the test file's order (PROJECT_SUMMARY section 2); fall back when it is absent
+    template = pd.read_csv(tp) if tp.exists() else test[[ID]].assign(**{TARGET: 0.0})
     return train, test, template
 
 
@@ -92,11 +94,15 @@ def load_experiment(path="experiment.py"):
         # every test row. Used for anything built from training labels (e.g. kNN target features).
         FOLD_FEATURES=getattr(mod, "fold_features", None),
         DEVICE=getattr(mod, "DEVICE", None),                 # "gpu" or "cpu"; inferred from PARAMS if None
+        # fold seeds to repeat over: fewer for a slow model, more to average more fold models per row
+        FOLD_SEEDS=tuple(getattr(mod, "FOLD_SEEDS", CONFIG["fold_seeds"])),
+        N_FOLDS=int(getattr(mod, "N_FOLDS", CONFIG["n_folds"])),  # more folds = each model sees more rows
     )
     if s["DEVICE"] is None:
         p = s["PARAMS"]
         s["DEVICE"] = "gpu" if (str(p.get("task_type", "")).upper() == "GPU" or "cuda" in str(p.get("device", ""))) else "cpu"
-    if s["DEVICE"] == "gpu" and not HAS_CUDA:
+    # a model placed on the Mac's GPU (device "mps") keeps the GPU lock, so it can overlap a CPU job
+    if s["DEVICE"] == "gpu" and not HAS_CUDA and s["PARAMS"].get("device") != "mps":
         # v4 Mac: run GPU configs on the CPU with every core. CatBoost CPU is not bit-identical to CatBoost GPU,
         # so these runs are new members, not reproductions of the v3 GPU runs.
         p = s["PARAMS"]
@@ -273,6 +279,70 @@ def fit_predict(model, params, Xa, ya, others, cats, seed, es_rounds=None):
         m = CatBoostClassifier(**dict(p2, iterations=max(1, int(best * scale))))
         m.fit(Pool(Xa, ya, cat_features=cats))
         return [m.predict_proba(Pool(o, cat_features=cats))[:, 1] for o in others], best
+    if model == "logreg":
+        # scorecard-style logistic regression (v2 src/linear.py): every column is a binned code, one-hot encoded
+        # on the fold's training rows; no rounds to choose
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.preprocessing import OneHotEncoder
+        enc = OneHotEncoder(handle_unknown="ignore", min_frequency=30).fit(Xa.astype(str))
+        m = LogisticRegression(**dict(dict(C=0.02, max_iter=3000), **params)).fit(enc.transform(Xa.astype(str)), ya)
+        return [m.predict_proba(enc.transform(o.astype(str)))[:, 1] for o in others], 0
+    if model in ("realmlp", "tabm"):
+        # pytabkit neural nets: they keep the best epoch by AUC on the 10% slice, so no refit (the slice is
+        # still part of the training fold; the scored fold is never seen). NaNs become the fold's medians.
+        from pytabkit import RealMLP_TD_Classifier, TabM_D_Classifier
+        frames = _as_category([Xa] + others, cats)
+        num = [c for c in Xa.columns if c not in cats]
+        med = frames[0][num].median()
+        frames = [f.assign(**{c: f[c].astype(float).fillna(med[c]) for c in num}) for f in frames]
+        Xa, *others = frames
+        cls = RealMLP_TD_Classifier if model == "realmlp" else TabM_D_Classifier
+        p = dict(device="cpu", n_threads=os.cpu_count(), val_metric_name="1-auc_ovr", verbosity=0)
+        p.update(params)
+        m = cls(random_state=seed, **p)
+        m.fit(Xa.iloc[fit_i], ya[fit_i], X_val=Xa.iloc[es_i], y_val=ya[es_i], cat_col_names=list(cats))
+        return [m.predict_proba(o)[:, 1] for o in others], 0
+    if model in ("et", "rf", "hgb"):
+        # sklearn bagged deep trees (ExtraTrees / RandomForest) and histogram GBM: a different way of splitting
+        # than the LightGBM family. Codes stay numeric for the bagged trees (NaN -> -1); HGB treats cats natively
+        # and early-stops on the same 10% slice, then refits on all of Xa like the other GBMs.
+        from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier, RandomForestClassifier
+        if model == "hgb":
+            p = dict(learning_rate=0.03, max_leaf_nodes=15, min_samples_leaf=100, l2_regularization=10,
+                     max_iter=3000, categorical_features=[c in cats for c in Xa.columns], early_stopping=False)
+            p.update(params)
+            Xa, *others = _as_category([Xa] + others, cats)
+            Xa, *others = [f.assign(**{c: f[c].cat.codes.replace(-1, np.nan) for c in cats}) for f in [Xa] + others]
+            from sklearn.metrics import roc_auc_score
+            m = HistGradientBoostingClassifier(**dict(p, random_state=seed)).fit(Xa.iloc[fit_i], ya[fit_i])
+            curve = [roc_auc_score(ya[es_i], pr[:, 1]) for pr in m.staged_predict_proba(Xa.iloc[es_i])]
+            best = int(np.argmax(curve)) + 1
+            m = HistGradientBoostingClassifier(**dict(p, max_iter=max(1, int(best * scale)), random_state=seed))
+            m.fit(Xa, ya)
+            return [m.predict_proba(o)[:, 1] for o in others], best
+        p = dict(n_estimators=500, min_samples_leaf=40, max_features=0.3, n_jobs=-1)
+        p.update(params)
+        cls = ExtraTreesClassifier if model == "et" else RandomForestClassifier
+        m = cls(**dict(p, random_state=seed)).fit(Xa.fillna(-1), ya)
+        return [m.predict_proba(o.fillna(-1))[:, 1] for o in others], 0
+    if model == "tabicl":
+        # in-context learner: no rounds to find. The fold is split into `contexts` disjoint contexts (fit time
+        # grows with the square of the context size) and their predictions averaged, so every row is used.
+        from tabicl import TabICLClassifier
+        p = dict(n_estimators=1, contexts=3, kv_cache=True, device="cpu", n_jobs=-1)
+        p.update(params)
+        n_ctx = p.pop("contexts")
+        Xa, *others = _as_category([Xa] + others, cats)
+        Xa, *others = [f.assign(**{c: f[c].cat.codes.replace(-1, np.nan) for c in cats}) for f in [Xa] + others]
+        preds = [np.zeros(len(o)) for o in others]
+        parts = ([np.arange(len(ya))] if n_ctx == 1 else
+                 [c for _, c in StratifiedKFold(n_ctx, shuffle=True, random_state=seed).split(Xa, ya)])
+        for ctx in parts:
+            m = TabICLClassifier(**dict(p, random_state=seed)).fit(Xa.iloc[ctx], ya[ctx])
+            for i, o in enumerate(others):   # in chunks: one call on all 137k test rows runs out of memory
+                preds[i] += np.concatenate([m.predict_proba(o.iloc[j:j + 5000])[:, 1]
+                                            for j in range(0, len(o), 5000)]) / n_ctx
+        return preds, 0
     raise ValueError(model)
 
 
@@ -305,8 +375,8 @@ def run_cv(settings, X, y, Xtest, fold_seeds=None, n_folds=None, verbose=True, r
       cv_auc, repeat_aucs, fold_aucs, mean_iter, n_features, seconds
     """
     t0 = time.time()
-    fold_seeds = list(fold_seeds if fold_seeds is not None else CONFIG["fold_seeds"])
-    K = n_folds or CONFIG["n_folds"]
+    fold_seeds = list(fold_seeds if fold_seeds is not None else settings["FOLD_SEEDS"])
+    K = n_folds or settings["N_FOLDS"]
     cats = categorical_columns(X, settings["CATEGORICAL"])
     bag = settings["BAG"]
     full = row_ids is None

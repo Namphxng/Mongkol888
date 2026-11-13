@@ -1,4 +1,5 @@
-"""E3 (b): supervised MLP on the DAE hidden activations, scored on the shared folds (fold seeds 0, 1, 2 x 5).
+"""E3 (b): supervised MLP on the DAE hidden activations, scored on the shared folds (default fold seeds 0, 1, 2 x 5;
+--folds / --fold-seeds change them).
 
 Honest early stopping: each fold's network trains on 90% of the fold's training rows and stops on the other 10%
 by AUC (best epoch restored); the scored fold is never seen. Test predictions: fold-model average, plus a
@@ -33,6 +34,8 @@ def main():
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--patience", type=int, default=5)
     ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--folds", type=int, default=CONFIG["n_folds"])  # more folds = each network sees more rows
+    ap.add_argument("--fold-seeds", type=int, nargs="+", default=list(CONFIG["fold_seeds"]))
     args = ap.parse_args()
 
     import torch
@@ -97,12 +100,12 @@ def main():
             m.load_state_dict(state)
             return m, ep_best
 
-        R, K = len(CONFIG["fold_seeds"]), CONFIG["n_folds"]
+        R, K = len(args.fold_seeds), args.folds
         oof_rep = np.zeros((R, n))
         test_folds = np.zeros((R, K, 137091), dtype=np.float32)
         eps, fold_aucs = [], []
-        for r, fs in enumerate(CONFIG["fold_seeds"]):
-            for k, (a, b) in enumerate(folds(y, fs)):
+        for r, fs in enumerate(args.fold_seeds):
+            for k, (a, b) in enumerate(folds(y, fs, K)):
                 m, ep = fit(a, 100 * fs + k)
                 oof_rep[r, b] = predict(m, b)
                 test_folds[r, k] = predict(m, test=True)

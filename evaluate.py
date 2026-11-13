@@ -58,7 +58,7 @@ def main():
         d = prepare(args.exp)
         s = d["settings"]
         print(f"model {s['MODEL']}, {d['X'].shape[1]} features, TE on {len(s['TARGET_ENCODE'])} specs, "
-              f"bag {s['BAG']}, {len(d['y'])} train rows, fold seeds {list(CONFIG['fold_seeds'])}", flush=True)
+              f"bag {s['BAG']}, {len(d['y'])} train rows, fold seeds {list(s['FOLD_SEEDS'])}", flush=True)
         if args.quick:
             keep, _ = train_test_split(np.arange(len(d["y"])), train_size=0.2, stratify=d["y"], random_state=0)
             keep = np.sort(keep)
@@ -96,7 +96,7 @@ def main():
                     n_features=r["n_features"], mean_iter=round(r["mean_iter"], 1), seconds=round(seconds, 1),
                     description=args.description, params=s["PARAMS"], bag=s["BAG"], es_rounds=s["ES_ROUNDS"],
                     target_encode=[x if isinstance(x, str) else list(x) for x in s["TARGET_ENCODE"]],
-                    fold_seeds=list(CONFIG["fold_seeds"]), parent=args.parent, comparison=cmp, refit=refit_note)
+                    fold_seeds=list(s["FOLD_SEEDS"]), n_folds=s["N_FOLDS"], parent=args.parent, comparison=cmp, refit=refit_note)
         (out / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
         log = Path(CONFIG["log_file"])
